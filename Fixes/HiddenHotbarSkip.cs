@@ -10,13 +10,14 @@ namespace CrowdFix.Fixes;
 /// </summary>
 public unsafe class HiddenHotbarSkip: IDisposable
 {
-	// LEA RCX,[tmp]; CALL HotbarUIIntermediate.ctor; MOV RCX,[module]; LEA R8,[tmp]; MOV RDX,slot; CALL Prepare; INC ESI
+	// Set up the intermediate, prepare the slot, then advance the loop.
 	private const string BarSignature = "48 8D 4C 24 ?? E8 ?? ?? ?? ?? 48 8B 8F ?? ?? ?? ?? 4C 8D 44 24 ?? 48 8B D3 E8 ?? ?? ?? ?? FF C6 83 C5 11";
-	private const string CrossBarSignature = "48 8D 4C 24 ?? E8 ?? ?? ?? ?? 48 8B 8F ?? ?? ?? ?? 4C 8D 44 24 ?? 49 8B D6 E8 ?? ?? ?? ?? FF C6 83 C3 11";
+	private const string CrossBarSignature = "48 8D 4C 24 ?? E8 ?? ?? ?? ?? 48 8B 8F ?? ?? ?? ?? 4C 8D 44 24 ?? 48 8B D3 E8 ?? ?? ?? ?? FF C5 83 C6 11";
 
 	private const ushort LoadAddress = 0x8D48; // 48 8D
-	private const ushort JumpPast = 0x1CEB; // EB 1C: lands on INC ESI
+	private const ushort JumpPast = 0x1CEB; // EB 1C: lands on the slot increment
 	private const ushort IncEsi = 0xC6FF; // FF C6 at +0x1E
+	private const ushort IncEbp = 0xC5FF; // FF C5 at +0x1E
 
 	private readonly ushort*[] sites = [];
 	private bool enabled;
@@ -35,7 +36,7 @@ public unsafe class HiddenHotbarSkip: IDisposable
 			ushort* crossBar = (ushort*)Service.SigScanner.ScanText(CrossBarSignature);
 			this.sites = [bar, crossBar];
 			this.Available = *bar == LoadAddress && *(bar + 0x0F) == IncEsi &&
-			                 *crossBar == LoadAddress && *(crossBar + 0x0F) == IncEsi; // +0x1E bytes
+			                 *crossBar == LoadAddress && *(crossBar + 0x0F) == IncEbp; // +0x1E bytes
 			if (!this.Available)
 				this.Status = "Unavailable (unexpected code)";
 		}
